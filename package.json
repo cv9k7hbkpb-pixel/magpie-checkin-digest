@@ -1,0 +1,45 @@
+{
+  "name": "magpie-checkin-digest",
+  "version": "1.0.0",
+  "description": "magpie 签到汇总推送插件：每天北京时间 09:10 汇总已安装插件的签到结果，通过 Server酱 推送到手机 | magpie plugin: daily check-in digest pushed to your phone via Server酱",
+  "type": "module",
+  "files": [
+    "checkin-digest.hooks.mjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "magpie",
+    "magpie-plugin",
+    "magpie-hooks",
+    "opencode",
+    "opencode-plugin",
+    "checkin",
+    "serverchan",
+    "digest"
+  ],
+  "license": "MIT",
+  "author": "cv9k7hbkpb-pixel (https://github.com/cv9k7hbkpb-pixel)",
+  "homepage": "https://github.com/cv9k7hbkpb-pixel/magpie-checkin-digest#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cv9k7hbkpb-pixel/magpie-checkin-digest.git"
+  },
+  "bugs": {
+    "url": "https://github.com/cv9k7hbkpb-pixel/magpie-checkin-digest/issues"
+  },
+  "magpie": {
+    "name": "签到汇总推送",
+    "summary": {
+      "en": "Every day at 09:10 (Beijing time), summarizes the check-in results of all installed magpie plugins and pushes the digest to your phone via Server酱.",
+      "zh": "每天北京时间 09:10 汇总已安装插件的签到结果，通过 Server酱 推送到手机；未配置 SendKey 时只记录状态不推送。"
+    },
+    "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiByeD0iMTQiIGZpbGw9IiMyNTYzZWIiLz48cmVjdCB4PSIxNiIgeT0iMTgiIHdpZHRoPSIzMiIgaGVpZ2h0PSIyOCIgcng9IjQiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTkgMjFsMTMgMTAgMTMtMTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzI1NjNlYiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSI0NyIgY3k9IjQ0IiByPSIxMSIgZmlsbD0iIzE2YTM0YSIvPjxwYXRoIGQ9Ik00MSA0NGw0IDQgOC04IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+",
+    "hooks": "./checkin-digest.hooks.mjs",
+    "options": {
+      "sendKey": "",
+      "time": "09:10",
+      "channel": ""
+    }
+  }
+}
