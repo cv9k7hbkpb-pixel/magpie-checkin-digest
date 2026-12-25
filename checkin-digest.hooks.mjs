@@ -3,9 +3,9 @@
 //
 // 作为 magpie 网关钩子插件加载（package.json 的 magpie.hooks）：模块被宿主
 // import 时启动定时器，只导出 onSignIn 以满足钩子加载器的要求，请求路径上
-// 不做任何事。状态（最后一次发送日期）存在 magpie 配置目录的
-// checkin-digest-state.json，宿主重载后不会重复发送；若当天 09:10 已过但
-// 还没发过（例如宿主机当时不在线），加载后会补发一次。
+// 不做任何事。状态（最后一次发送日期、当日重试次数）存在 magpie 配置目录的
+// checkin-digest-state.json，宿主重载后不会重复发送，重试计数也不会因重启归零；
+// 若当天 09:10 已过但还没发过（例如宿主机当时不在线），加载后会补发一次。
 //
 // 选项（可选，magpie plugin options <插件路径> '{"sendKey":"...","time":"HH:MM"}'）：
 //   sendKey: Server酱 SendKey（SCT... 走 sctapi.ftqq.com；sctp... 走 sctp 主机）；
@@ -124,15 +124,21 @@ function statePath() {
   return join(configDir(), "checkin-digest-state.json")
 }
 
-let state = { lastSentDay: "", lastSentAt: "" }
+let state = { lastSentDay: "", lastSentAt: "", retryDay: "", retries: 0 }
 {
   const saved = readJson(statePath())
   if (saved && typeof saved === "object") {
     state = {
       lastSentDay: typeof saved.lastSentDay === "string" ? saved.lastSentDay : "",
       lastSentAt: typeof saved.lastSentAt === "string" ? saved.lastSentAt : "",
+      retryDay: typeof saved.retryDay === "string" ? saved.retryDay : "",
+      retries: Number.isInteger(saved.retries) && saved.retries > 0 ? saved.retries : 0,
     }
   }
+}
+
+function retriesFor(today) {
+  return state.retryDay === today ? state.retries : 0
 }
 
 function saveState() {
@@ -297,7 +303,6 @@ async function pushServerChan(opts, title, desp) {
 
 let timer = null
 let sending = false
-let retries = 0
 
 function arm(delayMs) {
   if (timer) clearTimeout(timer)
@@ -318,42 +323,48 @@ async function tick() {
   const today = dayKey(now)
   const target = targetAt(now, hh, mm)
 
-  if (now >= target && state.lastSentDay !== today) {
+  if (now >= target && state.lastSentDay !== today && retriesFor(today) < MAX_RETRIES) {
     if (sending) {
       arm(60_000)
       return
     }
     sending = true
     let done = false
+    let failed = false
     try {
       if (!opts.sendKey) {
         log(`未配置 sendKey，跳过 ${today} 的签到日报推送`)
-        state = { lastSentDay: today, lastSentAt: new Date().toISOString() }
+        state = { lastSentDay: today, lastSentAt: new Date().toISOString(), retryDay: "", retries: 0 }
         saveState()
-        retries = 0
         done = true
       } else {
         const digest = buildDigest(now)
         log(`开始发送 ${today} 签到日报：${digest.title}`)
         const res = await pushServerChan(opts, digest.title, digest.body)
-        state = { lastSentDay: today, lastSentAt: new Date().toISOString() }
+        state = { lastSentDay: today, lastSentAt: new Date().toISOString(), retryDay: "", retries: 0 }
         saveState()
-        retries = 0
         done = true
         log(`发送成功 ${today}，Server酱 code=${res.code ?? 0}`)
       }
     } catch (e) {
-      retries++
+      const retries = retriesFor(today) + 1
       log(`发送失败（第 ${retries} 次）：${e?.message || e}`)
+      state = {
+        ...state,
+        retryDay: today,
+        retries,
+      }
+      saveState()
       if (retries >= MAX_RETRIES) {
         log("今日重试次数已用完，明天再试")
-        retries = 0
         done = true
+      } else {
+        failed = true
       }
     } finally {
       sending = false
     }
-    if (!done) {
+    if (failed) {
       arm(RETRY_DELAY_MS)
       return
     }
@@ -365,6 +376,7 @@ async function tick() {
   let nextAt
   if (now2 < target2) nextAt = target2
   else if (state.lastSentDay === today2) nextAt = target2 + DAY_MS
+  else if (retriesFor(today2) >= MAX_RETRIES) nextAt = target2 + DAY_MS
   else nextAt = now2 + 5000
   const delay = nextAt - now2
   log(`下次发送：${new Date(nextAt).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" })}（${Math.round(delay / 1000)} 秒后）`)
@@ -377,9 +389,14 @@ function start() {
   const now = Date.now()
   const today = dayKey(now)
   const target = targetAt(now, hh, mm)
+  const used = retriesFor(today)
   if (now < target) {
     log(`已加载，今日 ${opts.time} 发送（约 ${Math.round((target - now) / 60000)} 分钟后）`)
     arm(target - now)
+  } else if (state.lastSentDay !== today && used >= MAX_RETRIES) {
+    const nextAt = target + DAY_MS
+    log(`已加载，今日重试 ${used} 次均失败，明天 ${opts.time} 再发`)
+    arm(nextAt - now)
   } else if (state.lastSentDay !== today) {
     log(`已加载，今日 ${opts.time} 已过且未发送，5 秒后补发`)
     arm(5000)
